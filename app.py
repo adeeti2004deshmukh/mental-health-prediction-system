@@ -1,16 +1,22 @@
-import streamlit as st
-import pandas as pd
+from pathlib import Path
 import pickle
+
+import pandas as pd
+import streamlit as st
+
+
+BASE_DIR = Path(__file__).resolve().parent
 
 # ---------------- PAGE CONFIG ----------------
 st.set_page_config(
     page_title="Mental Health Prediction System",
-    page_icon="🧠",
-    layout="wide"
+    page_icon="MH",
+    layout="wide",
 )
 
 # ---------------- CUSTOM CSS ----------------
-st.markdown("""
+st.markdown(
+    """
 <style>
 
 .main {
@@ -81,22 +87,37 @@ st.markdown("""
 }
 
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
+
 
 # ---------------- LOAD MODEL ----------------
-model = pickle.load(open('mental_health_model.pkl', 'rb'))
-scaler = pickle.load(open('scaler.pkl', 'rb'))
-columns = pickle.load(open('model_columns.pkl', 'rb'))
+@st.cache_resource
+def load_artifacts():
+    with open(BASE_DIR / "mental_health_model.pkl", "rb") as model_file:
+        model = pickle.load(model_file)
+
+    with open(BASE_DIR / "scaler.pkl", "rb") as scaler_file:
+        scaler = pickle.load(scaler_file)
+
+    with open(BASE_DIR / "model_columns.pkl", "rb") as columns_file:
+        columns = pickle.load(columns_file)
+
+    return model, scaler, columns
+
+
+model, scaler, columns = load_artifacts()
 
 # ---------------- TITLE SECTION ----------------
 st.markdown(
-    '<div class="title">🧠 Mental Health Prediction System</div>',
-    unsafe_allow_html=True
+    '<div class="title">Mental Health Prediction System</div>',
+    unsafe_allow_html=True,
 )
 
 st.markdown(
     '<div class="subtitle">AI-Based Employee Mental Health Risk Analysis & Prediction</div>',
-    unsafe_allow_html=True
+    unsafe_allow_html=True,
 )
 
 # ---------------- MAIN CARD ----------------
@@ -106,102 +127,97 @@ with st.container():
     col1, col2 = st.columns(2)
 
     with col1:
-
-        Age = st.number_input(
+        age = st.number_input(
             "Age",
             min_value=18,
             max_value=65,
-            value=25
+            value=25,
         )
 
-        Gender = st.selectbox(
+        gender = st.selectbox(
             "Gender",
-            ["Male", "Female", "Other"]
+            ["Male", "Female", "Other"],
         )
 
         family_history = st.selectbox(
             "Family History",
-            ["Yes", "No"]
+            ["Yes", "No"],
         )
 
         remote_work = st.selectbox(
             "Remote Work",
-            ["Yes", "No"]
+            ["Yes", "No"],
         )
 
     with col2:
-
         benefits = st.selectbox(
             "Benefits Provided",
-            ["Yes", "No", "Don't know"]
+            ["Yes", "No", "Don't know"],
         )
 
         care_options = st.selectbox(
             "Care Options",
-            ["Yes", "No", "Not sure"]
+            ["Yes", "No", "Not sure"],
         )
 
         work_interfere = st.selectbox(
             "Work Interference",
-            ["Never", "Rarely", "Sometimes", "Often"]
+            ["Never", "Rarely", "Sometimes", "Often"],
         )
 
     st.write("")
 
     # ---------------- PREDICT BUTTON ----------------
     if st.button("Predict Mental Health Status"):
-
         input_data = {
-            'Age': Age,
-            'Gender': Gender,
-            'family_history': family_history,
-            'remote_work': remote_work,
-            'benefits': benefits,
-            'care_options': care_options,
-            'work_interfere': work_interfere
+            "Age": age,
+            "Gender": gender,
+            "family_history": family_history,
+            "remote_work": remote_work,
+            "benefits": benefits,
+            "care_options": care_options,
+            "work_interfere": work_interfere,
         }
 
         input_df = pd.DataFrame([input_data])
 
-        # Add missing columns
+        # Add any model columns that are absent from the form input.
         for col in columns:
             if col not in input_df.columns:
                 input_df[col] = 0
 
         input_df = input_df[columns]
 
-        # Encoding
-        input_df = input_df.replace({
-            'Male': 1,
-            'Female': 0,
-            'Other': 2,
-            'Yes': 1,
-            'No': 0,
-            "Don't know": 2,
-            'Not sure': 2,
-            'Never': 0,
-            'Rarely': 1,
-            'Sometimes': 2,
-            'Often': 3
-        })
+        input_df = input_df.replace(
+            {
+                "Male": 1,
+                "Female": 0,
+                "Other": 2,
+                "Yes": 1,
+                "No": 0,
+                "Don't know": 2,
+                "Not sure": 2,
+                "Never": 0,
+                "Rarely": 1,
+                "Sometimes": 2,
+                "Often": 3,
+            }
+        )
 
-        # Scaling
         input_scaled = scaler.transform(input_df)
-
-        # Prediction
         prediction = model.predict(input_scaled)
 
         st.write("")
 
         if prediction[0] == 1:
             st.markdown(
-                '<div class="result-danger">⚠️ Person may need mental health treatment.</div>',
-                unsafe_allow_html=True
+                '<div class="result-danger">Person may need mental health treatment.</div>',
+                unsafe_allow_html=True,
             )
         else:
             st.markdown(
-                '<div class="result-success">✅ Person may not need treatment.</div>',
-                unsafe_allow_html=True
+                '<div class="result-success">Person may not need treatment.</div>',
+                unsafe_allow_html=True,
             )
 
     st.markdown("</div>", unsafe_allow_html=True)
@@ -210,8 +226,11 @@ with st.container():
 st.write("")
 st.write("")
 
-st.markdown("""
+st.markdown(
+    """
 <div style='text-align:center; color:gray;'>
-Made with ❤️ using Streamlit & Machine Learning
+Made with Streamlit & Machine Learning
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
